@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Car,
@@ -13,85 +13,108 @@ import {
   Eye,
   X
 } from 'lucide-react'
+
+import {
+  getAdminBookings,
+  updateAdminBookingStatus,
+  adminLogout
+} from '../services/adminService'
+
 import './AdminBookings.css'
 
 function AdminBookings() {
+  const navigate = useNavigate()
+
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All')
   const [selectedBooking, setSelectedBooking] = useState(null)
 
-  const [bookings, setBookings] = useState([
-    {
-      id: 'BK1001',
-      customer: 'Rahul Sharma',
-      location: 'MG Road, Bengaluru',
-      slot: 'P-01',
-      vehicle: 'Car',
-      date: '11 Dec 2026',
-      time: '10:00 AM - 12:00 PM',
-      amount: 100,
-      status: 'Confirmed'
-    },
-    {
-      id: 'BK1002',
-      customer: 'Priya Nair',
-      location: 'City Centre, Mangaluru',
-      slot: 'P-03',
-      vehicle: 'Bike',
-      date: '11 Dec 2026',
-      time: '11:00 AM - 01:00 PM',
-      amount: 50,
-      status: 'Active'
-    },
-    {
-      id: 'BK1003',
-      customer: 'Arjun Kumar',
-      location: 'Railway Station, Mysuru',
-      slot: 'P-05',
-      vehicle: 'Car',
-      date: '10 Dec 2026',
-      time: '02:00 PM - 04:00 PM',
-      amount: 100,
-      status: 'Completed'
-    },
-    {
-      id: 'BK1004',
-      customer: 'Sneha Rao',
-      location: 'MG Road, Bengaluru',
-      slot: 'P-08',
-      vehicle: 'Bike',
-      date: '09 Dec 2026',
-      time: '09:00 AM - 11:00 AM',
-      amount: 50,
-      status: 'Cancelled'
-    },
-    {
-      id: 'BK1005',
-      customer: 'Kiran Shetty',
-      location: 'City Centre, Mangaluru',
-      slot: 'P-10',
-      vehicle: 'Car',
-      date: '11 Dec 2026',
-      time: '03:00 PM - 05:00 PM',
-      amount: 100,
-      status: 'Confirmed'
-    }
-  ])
+  const [bookings, setBookings] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [updating, setUpdating] = useState(false)
+  const [error, setError] = useState('')
 
-  const updateStatus = (id, status) => {
-    setBookings(previous =>
-      previous.map(booking =>
-        booking.id === id ? { ...booking, status } : booking
-      )
-    )
-    setSelectedBooking(null)
+  // Fetch real bookings from backend
+  const fetchBookings = async () => {
+    try {
+      setLoading(true)
+      setError('')
+
+      const response = await getAdminBookings()
+
+      const data = (response.bookings || []).map(booking => {
+        const rawStatus = booking.status?.toUpperCase()
+
+        return {
+          ...booking,
+          displayId: booking.bookingId || `BK${booking.id}`,
+          customer: booking.customer || 'Unknown',
+          location: 'Not available',
+          slot: booking.slotNumber || 'N/A',
+          vehicle: booking.vehicle || 'N/A',
+          vehicleNumber: booking.vehicleNumber || 'N/A',
+          date: booking.bookedAt
+            ? new Date(booking.bookedAt).toLocaleDateString('en-IN')
+            : 'N/A',
+          time: booking.bookedAt
+            ? new Date(booking.bookedAt).toLocaleTimeString('en-IN')
+            : 'N/A',
+          amount: null,
+          status:
+            rawStatus === 'ACTIVE'
+              ? 'Active'
+              : rawStatus === 'COMPLETED'
+                ? 'Completed'
+                : rawStatus === 'CANCELLED'
+                  ? 'Cancelled'
+                  : rawStatus
+        }
+      })
+
+      setBookings(data)
+
+    } catch (err) {
+      setError(err.message || 'Unable to load bookings.')
+    } finally {
+      setLoading(false)
+    }
   }
 
+  useEffect(() => {
+    fetchBookings()
+  }, [])
+
+  // Update booking status in database
+  const updateStatus = async (booking, status) => {
+    try {
+      setUpdating(true)
+      setError('')
+
+      await updateAdminBookingStatus(booking.id, status.toUpperCase())
+
+      setSelectedBooking(null)
+
+      await fetchBookings()
+
+    } catch (err) {
+      setError(err.message || 'Unable to update booking.')
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  // Logout
+  const handleLogout = () => {
+    adminLogout()
+    navigate('/login')
+  }
+
+  // Search and filter
   const filteredBookings = bookings.filter(booking => {
     const matchesSearch =
-      booking.id.toLowerCase().includes(search.toLowerCase()) ||
+      booking.displayId.toLowerCase().includes(search.toLowerCase()) ||
       booking.customer.toLowerCase().includes(search.toLowerCase()) ||
-      booking.location.toLowerCase().includes(search.toLowerCase())
+      booking.vehicleNumber.toLowerCase().includes(search.toLowerCase())
 
     const matchesFilter =
       filter === 'All' || booking.status === filter
@@ -99,10 +122,17 @@ function AdminBookings() {
     return matchesSearch && matchesFilter
   })
 
+  const totalBookings = bookings.length
+  const activeBookings = bookings.filter(b => b.status === 'Active').length
+  const completedBookings = bookings.filter(b => b.status === 'Completed').length
+  const cancelledBookings = bookings.filter(b => b.status === 'Cancelled').length
+
   return (
     <div className="admin-bookings-layout">
 
+      {/* Sidebar */}
       <aside className="admin-bookings-sidebar">
+
         <div className="admin-bookings-brand">
           <div className="admin-bookings-logo">P</div>
           <span>ParkEase</span>
@@ -111,6 +141,7 @@ function AdminBookings() {
         <p className="admin-bookings-menu-label">ADMIN MENU</p>
 
         <nav className="admin-bookings-nav">
+
           <Link to="/admin-dashboard">
             <LayoutDashboard size={19} />
             Dashboard
@@ -126,31 +157,39 @@ function AdminBookings() {
             Bookings
           </Link>
 
-          <a href="#">
+          <Link to="/admin-users">
             <Users size={19} />
             Users
-          </a>
+          </Link>
 
-          <a href="#">
+          <a href="#" onClick={e => e.preventDefault()}>
             <BarChart3 size={19} />
             Reports
           </a>
 
-          <a href="#">
+          <a href="#" onClick={e => e.preventDefault()}>
             <Settings size={19} />
             Settings
           </a>
+
         </nav>
 
-        <Link to="/login" className="admin-bookings-logout">
+        <button
+          type="button"
+          className="admin-bookings-logout"
+          onClick={handleLogout}
+        >
           <LogOut size={19} />
           Logout
-        </Link>
+        </button>
+
       </aside>
 
+      {/* Main Content */}
       <main className="admin-bookings-main">
 
         <header className="admin-bookings-header">
+
           <div>
             <h1>Booking Management</h1>
             <p>View and manage all parking reservations.</p>
@@ -158,48 +197,62 @@ function AdminBookings() {
 
           <div className="admin-bookings-admin">
             <div className="admin-bookings-avatar">A</div>
+
             <div>
               <strong>Administrator</strong>
               <span>System Admin</span>
             </div>
           </div>
+
         </header>
 
+        {/* Error */}
+        {error && (
+          <div className="login-feedback login-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {/* Statistics */}
         <section className="admin-bookings-stats">
 
           <div className="admin-bookings-stat">
             <span>Total Bookings</span>
-            <h2>{bookings.length}</h2>
-          </div>
-
-          <div className="admin-bookings-stat">
-            <span>Confirmed</span>
-            <h2>{bookings.filter(b => b.status === 'Confirmed').length}</h2>
+            <h2>{totalBookings}</h2>
           </div>
 
           <div className="admin-bookings-stat">
             <span>Active</span>
-            <h2>{bookings.filter(b => b.status === 'Active').length}</h2>
+            <h2>{activeBookings}</h2>
+          </div>
+
+          <div className="admin-bookings-stat">
+            <span>Completed</span>
+            <h2>{completedBookings}</h2>
           </div>
 
           <div className="admin-bookings-stat">
             <span>Cancelled</span>
-            <h2>{bookings.filter(b => b.status === 'Cancelled').length}</h2>
+            <h2>{cancelledBookings}</h2>
           </div>
 
         </section>
 
+        {/* Bookings Table */}
         <section className="admin-bookings-content">
 
           <div className="admin-bookings-toolbar">
+
             <div>
               <h2>All Reservations</h2>
               <p>Manage customer parking bookings.</p>
             </div>
 
             <div className="admin-bookings-controls">
+
               <div className="admin-bookings-search">
                 <Search size={18} />
+
                 <input
                   type="text"
                   placeholder="Search bookings..."
@@ -210,123 +263,177 @@ function AdminBookings() {
 
               <div className="admin-bookings-filter">
                 <Filter size={17} />
+
                 <select
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
                 >
                   <option value="All">All Status</option>
-                  <option value="Confirmed">Confirmed</option>
                   <option value="Active">Active</option>
                   <option value="Completed">Completed</option>
                   <option value="Cancelled">Cancelled</option>
                 </select>
+
               </div>
+
             </div>
+
           </div>
 
           <div className="admin-bookings-table-wrapper">
+
             <table className="admin-bookings-table">
+
               <thead>
                 <tr>
                   <th>Booking ID</th>
                   <th>Customer</th>
-                  <th>Location</th>
+                  <th>Vehicle</th>
                   <th>Slot</th>
                   <th>Date</th>
-                  <th>Amount</th>
                   <th>Status</th>
                   <th>Action</th>
                 </tr>
               </thead>
 
               <tbody>
-                {filteredBookings.map(booking => (
-                  <tr key={booking.id}>
-                    <td className="booking-id">{booking.id}</td>
-                    <td>{booking.customer}</td>
-                    <td>{booking.location}</td>
-                    <td>{booking.slot}</td>
-                    <td>{booking.date}</td>
-                    <td>₹{booking.amount}</td>
-                    <td>
-                      <span className={`booking-status ${booking.status.toLowerCase()}`}>
-                        {booking.status}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        className="booking-view-btn"
-                        onClick={() => setSelectedBooking(booking)}
-                      >
-                        <Eye size={16} />
-                        View
-                      </button>
+
+                {loading ? (
+                  <tr>
+                    <td colSpan="7" className="booking-empty">
+                      Loading bookings...
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredBookings.map(booking => (
 
-                {filteredBookings.length === 0 && (
+                    <tr key={booking.id}>
+
+                      <td className="booking-id">
+                        {booking.displayId}
+                      </td>
+
+                      <td>{booking.customer}</td>
+
+                      <td>{booking.vehicle}</td>
+
+                      <td>{booking.slot}</td>
+
+                      <td>{booking.date}</td>
+
+                      <td>
+                        <span className={`booking-status ${booking.status.toLowerCase()}`}>
+                          {booking.status}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          className="booking-view-btn"
+                          onClick={() => setSelectedBooking(booking)}
+                        >
+                          <Eye size={16} />
+                          View
+                        </button>
+                      </td>
+
+                    </tr>
+
+                  ))
+                )}
+
+                {!loading && filteredBookings.length === 0 && (
                   <tr>
-                    <td colSpan="8" className="booking-empty">
+                    <td colSpan="7" className="booking-empty">
                       No bookings found.
                     </td>
                   </tr>
                 )}
+
               </tbody>
+
             </table>
+
           </div>
 
         </section>
 
+        {/* Booking Details Modal */}
         {selectedBooking && (
+
           <div className="booking-modal-overlay">
+
             <div className="booking-modal">
 
               <div className="booking-modal-header">
+
                 <h2>Booking Details</h2>
-                <button onClick={() => setSelectedBooking(null)}>
+
+                <button
+                  onClick={() => setSelectedBooking(null)}
+                  disabled={updating}
+                >
                   <X size={20} />
                 </button>
+
               </div>
 
               <div className="booking-modal-details">
-                <p><strong>Booking ID:</strong> {selectedBooking.id}</p>
+
+                <p><strong>Booking ID:</strong> {selectedBooking.displayId}</p>
                 <p><strong>Customer:</strong> {selectedBooking.customer}</p>
-                <p><strong>Location:</strong> {selectedBooking.location}</p>
-                <p><strong>Parking Slot:</strong> {selectedBooking.slot}</p>
+                <p><strong>Email:</strong> {selectedBooking.email || 'N/A'}</p>
                 <p><strong>Vehicle:</strong> {selectedBooking.vehicle}</p>
+                <p><strong>Vehicle Number:</strong> {selectedBooking.vehicleNumber}</p>
+                <p><strong>Parking Slot:</strong> {selectedBooking.slot}</p>
                 <p><strong>Date:</strong> {selectedBooking.date}</p>
                 <p><strong>Time:</strong> {selectedBooking.time}</p>
-                <p><strong>Amount:</strong> ₹{selectedBooking.amount}</p>
                 <p><strong>Status:</strong> {selectedBooking.status}</p>
+
               </div>
 
               <div className="booking-modal-actions">
-                <button
-                  onClick={() => updateStatus(selectedBooking.id, 'Confirmed')}
-                >
-                  Confirm
-                </button>
 
-                <button
-                  onClick={() => updateStatus(selectedBooking.id, 'Completed')}
-                >
-                  Complete
-                </button>
+                {selectedBooking.status !== 'Active' && (
+                  <button
+                    onClick={() => updateStatus(selectedBooking, 'Active')}
+                    disabled={updating}
+                  >
+                    Reactivate
+                  </button>
+                )}
 
-                <button
-                  className="cancel"
-                  onClick={() => updateStatus(selectedBooking.id, 'Cancelled')}
-                >
-                  Cancel Booking
-                </button>
+                {selectedBooking.status === 'Active' && (
+                  <button
+                    onClick={() => updateStatus(selectedBooking, 'Completed')}
+                    disabled={updating}
+                  >
+                    Complete
+                  </button>
+                )}
+
+                {selectedBooking.status !== 'Cancelled' && (
+                  <button
+                    className="cancel"
+                    onClick={() => updateStatus(selectedBooking, 'Cancelled')}
+                    disabled={updating}
+                  >
+                    Cancel Booking
+                  </button>
+                )}
+
               </div>
 
+              {updating && <p>Updating booking...</p>}
+
             </div>
+
           </div>
+
         )}
 
       </main>
+
     </div>
   )
 }

@@ -1,3 +1,6 @@
+import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
 import {
   LayoutDashboard,
   CarFront,
@@ -7,16 +10,65 @@ import {
   BarChart3,
   Settings,
   LogOut,
-  MapPin,
   CheckCircle2,
   Clock,
-  ParkingCircle
+  ParkingCircle,
+  RefreshCw
 } from 'lucide-react'
 
-import { Link } from 'react-router-dom'
+import api from '../services/api'
+import { adminLogout } from '../services/adminService'
+
 import './AdminDashboard.css'
 
 function AdminDashboard() {
+  const navigate = useNavigate()
+
+  const [dashboard, setDashboard] = useState(null)
+  const [slots, setSlots] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  // Fetch live dashboard data
+  const fetchAdminData = async () => {
+    try {
+      setLoading(true)
+      setError('')
+
+      const [dashboardResponse, slotsResponse] = await Promise.all([
+        api('/dashboard'),
+        api('/slots')
+      ])
+
+      setDashboard(dashboardResponse)
+      setSlots(slotsResponse.slots || [])
+
+    } catch (err) {
+      setError(err.message || 'Unable to load admin dashboard.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchAdminData()
+  }, [])
+
+  // Admin logout
+  const handleLogout = () => {
+    adminLogout()
+    navigate('/login', { replace: true })
+  }
+
+  const totalSlots = dashboard?.totalSlots || 0
+  const availableSlots = dashboard?.availableSlots || 0
+  const occupiedSlots = dashboard?.occupiedSlots || 0
+  const activeBookings = dashboard?.activeBookings || 0
+
+  const occupiedPercentage = totalSlots > 0
+    ? Math.round((occupiedSlots / totalSlots) * 100)
+    : 0
+
   return (
     <div className="admin-dashboard">
 
@@ -58,16 +110,19 @@ function AdminDashboard() {
 
         </nav>
 
-        <Link to="/login" className="admin-logout">
+        <button
+          type="button"
+          className="admin-logout"
+          onClick={handleLogout}
+        >
           <LogOut size={19} /> Logout
-        </Link>
+        </button>
 
       </aside>
 
       {/* Main Content */}
       <main className="admin-main">
 
-        {/* Header */}
         <header className="admin-header">
 
           <div>
@@ -85,193 +140,201 @@ function AdminDashboard() {
               <small>System Admin</small>
             </div>
 
+            <button
+              type="button"
+              onClick={fetchAdminData}
+              title="Refresh dashboard"
+              className="admin-refresh-btn"
+              disabled={loading}
+            >
+              <RefreshCw size={18} />
+            </button>
+
           </div>
 
         </header>
 
-        {/* Statistics */}
-        <section className="admin-stats">
+        {loading ? (
 
-          <div className="admin-stat-card">
-            <div className="admin-stat-icon navy">
-              <CarFront />
-            </div>
-
-            <p>Total Parking Slots</p>
-            <h2>250</h2>
-            <small>Registered parking spaces</small>
+          <div className="admin-loading">
+            <RefreshCw size={28} />
+            <p>Loading dashboard information...</p>
           </div>
 
-          <div className="admin-stat-card">
-            <div className="admin-stat-icon green">
-              <CheckCircle2 />
-            </div>
+        ) : error ? (
 
-            <p>Available Slots</p>
-            <h2>145</h2>
-            <small>Currently available</small>
+          <div className="admin-error">
+            <p>{error}</p>
+
+            <button onClick={fetchAdminData}>
+              Try Again
+            </button>
           </div>
 
-          <div className="admin-stat-card">
-            <div className="admin-stat-icon gold">
-              <Clock />
-            </div>
+        ) : (
 
-            <p>Occupied Slots</p>
-            <h2>105</h2>
-            <small>Currently occupied</small>
-          </div>
+          <>
 
-          <div className="admin-stat-card">
-            <div className="admin-stat-icon blue">
-              <Users />
-            </div>
+            {/* Statistics */}
+            <section className="admin-stats">
 
-            <p>Total Users</p>
-            <h2>1,280</h2>
-            <small>Registered customers</small>
-          </div>
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon navy">
+                  <CarFront />
+                </div>
 
-        </section>
+                <p>Total Parking Slots</p>
+                <h2>{totalSlots}</h2>
+                <small>Registered parking spaces</small>
+              </div>
 
-        {/* Revenue Overview */}
-        <section className="admin-revenue">
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon green">
+                  <CheckCircle2 />
+                </div>
 
-          <div>
-            <span>REVENUE OVERVIEW</span>
-            <h2>₹48,650</h2>
-            <p>Total sample revenue</p>
-          </div>
+                <p>Available Slots</p>
+                <h2>{availableSlots}</h2>
+                <small>Currently available</small>
+              </div>
 
-          <div className="revenue-icon">
-            <IndianRupee size={45} />
-          </div>
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon gold">
+                  <Clock />
+                </div>
 
-        </section>
+                <p>Occupied Slots</p>
+                <h2>{occupiedSlots}</h2>
+                <small>Currently occupied</small>
+              </div>
 
-        {/* Parking Overview */}
-        <section className="admin-content-card">
+              <div className="admin-stat-card">
+                <div className="admin-stat-icon blue">
+                  <CalendarDays />
+                </div>
 
-          <div className="admin-section-heading">
-            <div>
-              <h2>Parking Slot Overview</h2>
-              <p>Current parking space status</p>
-            </div>
-          </div>
+                <p>Active Bookings</p>
+                <h2>{activeBookings}</h2>
+                <small>Current active reservations</small>
+              </div>
 
-          <div className="slot-overview">
+            </section>
 
-            <div>
-              <span className="slot-dot available-dot"></span>
-              <strong>145</strong>
-              <p>Available</p>
-            </div>
+            {/* Revenue Overview */}
+            <section className="admin-revenue">
 
-            <div>
-              <span className="slot-dot occupied-dot"></span>
-              <strong>105</strong>
-              <p>Occupied</p>
-            </div>
+              <div>
+                <span>REVENUE OVERVIEW</span>
+                <h2>Not Available</h2>
+                <p>Payment tracking is not connected yet.</p>
+              </div>
 
-            <div>
-              <span className="slot-dot total-dot"></span>
-              <strong>250</strong>
-              <p>Total Slots</p>
-            </div>
+              <div className="revenue-icon">
+                <IndianRupee size={45} />
+              </div>
 
-          </div>
+            </section>
 
-          <div className="slot-progress">
-            <div></div>
-          </div>
+            {/* Parking Overview */}
+            <section className="admin-content-card">
 
-          <p className="slot-note">
-            42% of parking slots are currently occupied.
-          </p>
+              <div className="admin-section-heading">
+                <div>
+                  <h2>Parking Slot Overview</h2>
+                  <p>Live parking space status</p>
+                </div>
+              </div>
 
-        </section>
+              <div className="slot-overview">
 
-        {/* Recent Bookings */}
-        <section className="admin-content-card">
+                <div>
+                  <span className="slot-dot available-dot"></span>
+                  <strong>{availableSlots}</strong>
+                  <p>Available</p>
+                </div>
 
-          <div className="admin-section-heading">
-            <div>
-              <h2>Recent Bookings</h2>
-              <p>Latest customer reservations</p>
-            </div>
+                <div>
+                  <span className="slot-dot occupied-dot"></span>
+                  <strong>{occupiedSlots}</strong>
+                  <p>Occupied</p>
+                </div>
 
-            <Link to="/admin-bookings" className="admin-view-all">
-              View All
-            </Link>
-          </div>
+                <div>
+                  <span className="slot-dot total-dot"></span>
+                  <strong>{totalSlots}</strong>
+                  <p>Total Slots</p>
+                </div>
 
-          <div className="admin-booking-table">
+              </div>
 
-            <div className="admin-booking-row table-heading">
-              <span>CUSTOMER</span>
-              <span>LOCATION</span>
-              <span>SLOT</span>
-              <span>AMOUNT</span>
-              <span>STATUS</span>
-            </div>
+              <div className="slot-progress">
+                <div
+                  style={{ width: `${occupiedPercentage}%` }}
+                ></div>
+              </div>
 
-            <div className="admin-booking-row">
+              <p className="slot-note">
+                {occupiedPercentage}% of parking slots are currently occupied.
+              </p>
 
-              <strong>Rahul Sharma</strong>
+            </section>
 
-              <span>
-                <MapPin size={14} /> Bengaluru
-              </span>
+            {/* Live Parking Slots */}
+            <section className="admin-content-card">
 
-              <span>P-102</span>
+              <div className="admin-section-heading">
+                <div>
+                  <h2>Live Parking Slots</h2>
+                  <p>Current parking slot availability</p>
+                </div>
+              </div>
 
-              <strong>₹100</strong>
+              <div className="admin-booking-table">
 
-              <span className="admin-status active-status">
-                Active
-              </span>
+                <div className="admin-booking-row table-heading">
+                  <span>SLOT NUMBER</span>
+                  <span>VEHICLE TYPE</span>
+                  <span>STATUS</span>
+                </div>
 
-            </div>
+                {slots.map(slot => (
 
-            <div className="admin-booking-row">
+                  <div className="admin-booking-row" key={slot.id}>
 
-              <strong>Priya Shetty</strong>
+                    <strong>{slot.slotNumber}</strong>
 
-              <span>
-                <MapPin size={14} /> Mangaluru
-              </span>
+                    <span>{slot.vehicleType}</span>
 
-              <span>P-025</span>
+                    <span
+                      className={`admin-status ${
+                        slot.status === 'AVAILABLE'
+                          ? 'completed-status'
+                          : 'active-status'
+                      }`}
+                    >
+                      {slot.status}
+                    </span>
 
-              <strong>₹80</strong>
+                  </div>
 
-              <span className="admin-status completed-status">
-                Completed
-              </span>
+                ))}
 
-            </div>
+                {slots.length === 0 && (
+                  <p>No parking slots found.</p>
+                )}
 
-            <div className="admin-booking-row">
+              </div>
 
-              <strong>Arjun Kumar</strong>
+            </section>
 
-              <span>
-                <MapPin size={14} /> Mysuru
-              </span>
+          </>
 
-              <span>P-041</span>
+        )}
 
-              <strong>₹120</strong>
-
-              <span className="admin-status active-status">
-                Active
-              </span>
-
-            </div>
-
-          </div>
-
-        </section>
+        <footer className="dashboard-footer">
+          <p>© 2026 ParkEase. Smart Parking, Simplified.</p>
+          <p>Made for a better parking experience.</p>
+        </footer>
 
       </main>
 

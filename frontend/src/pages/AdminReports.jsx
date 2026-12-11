@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
 import {
   LayoutDashboard,
   Car,
@@ -10,58 +11,223 @@ import {
   LogOut,
   IndianRupee,
   TrendingUp,
-  MapPin,
   Download,
-  Activity
+  Activity,
+  RefreshCw
 } from 'lucide-react'
+
+import {
+  getAdminBookings
+} from '../services/adminService'
+
+import {
+  getParkingSlots
+} from '../services/parkingService'
+
+import {
+  adminLogout
+} from '../services/adminService'
 
 import './AdminReports.css'
 
 function AdminReports() {
+  const navigate = useNavigate()
+
   const [period, setPeriod] = useState('This Month')
+  const [bookings, setBookings] = useState([])
+  const [slots, setSlots] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  const monthlyRevenue = [
-    { month: 'Jul', amount: 35 },
-    { month: 'Aug', amount: 48 },
-    { month: 'Sep', amount: 42 },
-    { month: 'Oct', amount: 65 },
-    { month: 'Nov', amount: 55 },
-    { month: 'Dec', amount: 82 }
-  ]
+  // Fetch live reports data
+  const fetchReports = async () => {
+    try {
+      setLoading(true)
+      setError('')
 
-  const locations = [
-    { name: 'MG Road, Bengaluru', bookings: 420, percentage: 85 },
-    { name: 'City Centre, Mangaluru', bookings: 310, percentage: 65 },
-    { name: 'Railway Station, Mysuru', bookings: 250, percentage: 52 },
-    { name: 'Commercial Street, Bengaluru', bookings: 180, percentage: 38 }
-  ]
+      const [bookingResponse, slotResponse] = await Promise.all([
+        getAdminBookings(),
+        getParkingSlots()
+      ])
 
-  const maxRevenue = Math.max(...monthlyRevenue.map(item => item.amount))
+      setBookings(bookingResponse.bookings || [])
+      setSlots(slotResponse.slots || [])
 
+    } catch (err) {
+      setError(err.message || 'Unable to load reports.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchReports()
+  }, [])
+
+  // Admin logout
+  const handleLogout = () => {
+    adminLogout()
+    navigate('/login', { replace: true })
+  }
+
+  // Filter bookings based on selected period
+  const filteredBookings = bookings.filter(booking => {
+    if (!booking.bookedAt) return false
+
+    const bookingDate = new Date(booking.bookedAt)
+    const now = new Date()
+
+    if (Number.isNaN(bookingDate.getTime())) return false
+
+    if (period === 'This Month') {
+      return (
+        bookingDate.getMonth() === now.getMonth() &&
+        bookingDate.getFullYear() === now.getFullYear()
+      )
+    }
+
+    if (period === 'Last Month') {
+      const lastMonth = new Date(
+        now.getFullYear(),
+        now.getMonth() - 1,
+        1
+      )
+
+      return (
+        bookingDate.getMonth() === lastMonth.getMonth() &&
+        bookingDate.getFullYear() === lastMonth.getFullYear()
+      )
+    }
+
+    if (period === 'Last 3 Months') {
+      const threeMonthsAgo = new Date(
+        now.getFullYear(),
+        now.getMonth() - 3,
+        now.getDate()
+      )
+
+      return bookingDate >= threeMonthsAgo && bookingDate <= now
+    }
+
+    if (period === 'This Year') {
+      return bookingDate.getFullYear() === now.getFullYear()
+    }
+
+    return true
+  })
+
+  // Booking statistics
+  const totalBookings = filteredBookings.length
+
+  const completedBookings = filteredBookings.filter(
+    booking => booking.status?.toUpperCase() === 'COMPLETED'
+  ).length
+
+  const activeBookings = filteredBookings.filter(
+    booking => booking.status?.toUpperCase() === 'ACTIVE'
+  ).length
+
+  const cancelledBookings = filteredBookings.filter(
+    booking => booking.status?.toUpperCase() === 'CANCELLED'
+  ).length
+
+  const cancellationRate = totalBookings > 0
+    ? ((cancelledBookings / totalBookings) * 100).toFixed(1)
+    : '0.0'
+
+  const availableSlots = slots.filter(
+    slot => slot.status === 'AVAILABLE'
+  ).length
+
+  const occupiedSlots = slots.filter(
+    slot => slot.status === 'OCCUPIED'
+  ).length
+
+  // Monthly booking chart
+  const monthlyBookings = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - (5 - index))
+
+    const month = date.toLocaleString('en-IN', {
+      month: 'short'
+    })
+
+    const count = bookings.filter(booking => {
+      if (!booking.bookedAt) return false
+
+      const bookingDate = new Date(booking.bookedAt)
+
+      return (
+        bookingDate.getMonth() === date.getMonth() &&
+        bookingDate.getFullYear() === date.getFullYear()
+      )
+    }).length
+
+    return {
+      month,
+      count
+    }
+  })
+
+  const maxBookings = Math.max(
+    ...monthlyBookings.map(item => item.count),
+    1
+  )
+
+  // Export CSV report
   const handleDownload = () => {
     const report = [
-      ['ParkEase Monthly Report'],
+      ['ParkEase Parking Report'],
       ['Period', period],
-      ['Total Revenue', '₹48,650'],
-      ['Total Bookings', '1250'],
-      ['Completed Bookings', '980'],
-      ['Cancelled Bookings', '85'],
       [],
-      ['Location', 'Bookings'],
-      ...locations.map(location => [location.name, location.bookings])
+      ['Booking Statistics'],
+      ['Total Bookings', totalBookings],
+      ['Completed Bookings', completedBookings],
+      ['Active Bookings', activeBookings],
+      ['Cancelled Bookings', cancelledBookings],
+      ['Cancellation Rate', `${cancellationRate}%`],
+      [],
+      ['Parking Statistics'],
+      ['Total Slots', slots.length],
+      ['Available Slots', availableSlots],
+      ['Occupied Slots', occupiedSlots],
+      [],
+      ['Booking ID', 'Customer', 'Vehicle', 'Slot', 'Date', 'Status'],
+      ...filteredBookings.map(booking => [
+        booking.id,
+        booking.customer || 'Unknown',
+        booking.vehicle || 'N/A',
+        booking.slotNumber || 'N/A',
+        booking.bookedAt
+          ? new Date(booking.bookedAt).toLocaleDateString('en-IN')
+          : 'N/A',
+        booking.status || 'N/A'
+      ])
     ]
 
     const csv = report
-      .map(row => row.map(value => `"${value ?? ''}"`).join(','))
+      .map(row =>
+        row.map(value =>
+          `"${String(value ?? '').replace(/"/g, '""')}"`
+        ).join(',')
+      )
       .join('\n')
 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const blob = new Blob(
+      ['\uFEFF' + csv],
+      { type: 'text/csv;charset=utf-8;' }
+    )
+
     const url = URL.createObjectURL(blob)
 
     const link = document.createElement('a')
     link.href = url
     link.download = 'ParkEase-Report.csv'
+
+    document.body.appendChild(link)
     link.click()
+    document.body.removeChild(link)
 
     URL.revokeObjectURL(url)
   }
@@ -106,23 +272,28 @@ function AdminReports() {
             Reports
           </Link>
 
-          <a href="#">
+          <Link to="/admin-settings">
             <Settings size={19} />
             Settings
-          </a>
+          </Link>
 
         </nav>
 
-        <Link to="/login" className="admin-reports-logout">
+        <button
+          type="button"
+          className="admin-reports-logout"
+          onClick={handleLogout}
+        >
           <LogOut size={19} />
           Logout
-        </Link>
+        </button>
 
       </aside>
 
       {/* Main Content */}
       <main className="admin-reports-main">
 
+        {/* Header */}
         <header className="admin-reports-header">
 
           <div>
@@ -142,189 +313,271 @@ function AdminReports() {
               <option>This Year</option>
             </select>
 
-            <button onClick={handleDownload}>
+            <button
+              onClick={handleDownload}
+              disabled={loading || !!error}
+            >
               <Download size={17} />
               Export Report
+            </button>
+
+            <button
+              onClick={fetchReports}
+              disabled={loading}
+              title="Refresh reports"
+            >
+              <RefreshCw size={17} />
             </button>
 
           </div>
 
         </header>
 
-        {/* Statistics */}
-        <section className="admin-reports-stats">
+        {loading ? (
 
-          <div className="admin-report-card">
-            <div className="admin-report-card-top">
-              <span>Total Revenue</span>
-              <div className="report-icon">
-                <IndianRupee size={20} />
+          <div className="admin-report-panel">
+            <p>Loading report information...</p>
+          </div>
+
+        ) : error ? (
+
+          <div className="admin-report-panel">
+            <p>{error}</p>
+
+            <button onClick={fetchReports}>
+              Try Again
+            </button>
+          </div>
+
+        ) : (
+
+          <>
+
+            {/* Statistics */}
+            <section className="admin-reports-stats">
+
+              <div className="admin-report-card">
+
+                <div className="admin-report-card-top">
+                  <span>Total Revenue</span>
+
+                  <div className="report-icon">
+                    <IndianRupee size={20} />
+                  </div>
+                </div>
+
+                <h2>Not Available</h2>
+                <p>Payment tracking is not connected.</p>
+
               </div>
-            </div>
-            <h2>₹48,650</h2>
-            <p><TrendingUp size={14} /> Revenue overview</p>
-          </div>
 
-          <div className="admin-report-card">
-            <div className="admin-report-card-top">
-              <span>Total Bookings</span>
-              <div className="report-icon">
-                <CalendarCheck size={20} />
+              <div className="admin-report-card">
+
+                <div className="admin-report-card-top">
+                  <span>Total Bookings</span>
+
+                  <div className="report-icon">
+                    <CalendarCheck size={20} />
+                  </div>
+                </div>
+
+                <h2>{totalBookings}</h2>
+                <p>Bookings in selected period</p>
+
               </div>
-            </div>
-            <h2>1,250</h2>
-            <p><TrendingUp size={14} /> Booking overview</p>
-          </div>
 
-          <div className="admin-report-card">
-            <div className="admin-report-card-top">
-              <span>Completed Bookings</span>
-              <div className="report-icon">
-                <Activity size={20} />
+              <div className="admin-report-card">
+
+                <div className="admin-report-card-top">
+                  <span>Completed Bookings</span>
+
+                  <div className="report-icon">
+                    <Activity size={20} />
+                  </div>
+                </div>
+
+                <h2>{completedBookings}</h2>
+                <p>Successfully completed</p>
+
               </div>
-            </div>
-            <h2>980</h2>
-            <p>Successfully completed</p>
-          </div>
 
-          <div className="admin-report-card">
-            <div className="admin-report-card-top">
-              <span>Cancellation Rate</span>
-              <div className="report-icon">
-                <TrendingUp size={20} />
+              <div className="admin-report-card">
+
+                <div className="admin-report-card-top">
+                  <span>Cancellation Rate</span>
+
+                  <div className="report-icon">
+                    <TrendingUp size={20} />
+                  </div>
+                </div>
+
+                <h2>{cancellationRate}%</h2>
+                <p>Booking cancellation rate</p>
+
               </div>
-            </div>
-            <h2>6.8%</h2>
-            <p>Booking cancellation overview</p>
-          </div>
 
-        </section>
+            </section>
 
-        {/* Revenue Chart */}
-        <section className="admin-report-panel">
+            {/* Monthly Booking Chart */}
+            <section className="admin-report-panel">
 
-          <div className="admin-report-panel-heading">
-            <div>
-              <h2>Revenue Overview</h2>
-              <p>Monthly revenue performance</p>
-            </div>
+              <div className="admin-report-panel-heading">
 
-            <span className="report-unit">Amount in thousands (₹)</span>
-          </div>
+                <div>
+                  <h2>Booking Overview</h2>
+                  <p>Monthly booking performance</p>
+                </div>
 
-          <div className="admin-report-chart">
-
-            {monthlyRevenue.map(item => (
-
-              <div className="admin-report-bar-item" key={item.month}>
-
-                <span className="admin-report-bar-value">
-                  ₹{item.amount}K
+                <span className="report-unit">
+                  Total Bookings
                 </span>
 
-                <div className="admin-report-bar-track">
+              </div>
+
+              <div className="admin-report-chart">
+
+                {monthlyBookings.map(item => (
+
                   <div
-                    className="admin-report-bar"
-                    style={{
-                      height: `${(item.amount / maxRevenue) * 100}%`
-                    }}
-                  />
-                </div>
+                    className="admin-report-bar-item"
+                    key={item.month}
+                  >
 
-                <span className="admin-report-bar-label">
-                  {item.month}
-                </span>
+                    <span className="admin-report-bar-value">
+                      {item.count}
+                    </span>
+
+                    <div className="admin-report-bar-track">
+
+                      <div
+                        className="admin-report-bar"
+                        style={{
+                          height: `${(item.count / maxBookings) * 100}%`
+                        }}
+                      />
+
+                    </div>
+
+                    <span className="admin-report-bar-label">
+                      {item.month}
+                    </span>
+
+                  </div>
+
+                ))}
 
               </div>
 
-            ))}
+            </section>
 
-          </div>
+            {/* Bottom Sections */}
+            <section className="admin-reports-bottom">
 
-        </section>
+              {/* Parking Statistics */}
+              <div className="admin-report-panel">
 
-        {/* Bottom Sections */}
-        <section className="admin-reports-bottom">
+                <div className="admin-report-panel-heading">
 
-          {/* Popular Locations */}
-          <div className="admin-report-panel">
-
-            <div className="admin-report-panel-heading">
-              <div>
-                <h2>Popular Locations</h2>
-                <p>Parking demand by location</p>
-              </div>
-              <MapPin size={20} />
-            </div>
-
-            <div className="admin-report-locations">
-
-              {locations.map(location => (
-
-                <div className="admin-report-location" key={location.name}>
-
-                  <div className="location-info">
-                    <strong>{location.name}</strong>
-                    <span>{location.bookings} bookings</span>
+                  <div>
+                    <h2>Parking Availability</h2>
+                    <p>Current parking slot status</p>
                   </div>
 
-                  <div className="location-progress">
-                    <div
-                      style={{ width: `${location.percentage}%` }}
-                    />
-                  </div>
+                  <Car size={20} />
 
                 </div>
 
-              ))}
+                <div className="admin-report-locations">
 
-            </div>
+                  <div className="admin-report-location">
 
-          </div>
+                    <div className="location-info">
+                      <strong>Available Slots</strong>
+                      <span>{availableSlots} parking spaces</span>
+                    </div>
 
-          {/* Booking Status */}
-          <div className="admin-report-panel">
+                    <div className="location-progress">
+                      <div
+                        style={{
+                          width: `${slots.length
+                            ? (availableSlots / slots.length) * 100
+                            : 0}%`
+                        }}
+                      />
+                    </div>
 
-            <div className="admin-report-panel-heading">
-              <div>
-                <h2>Booking Summary</h2>
-                <p>Reservation status breakdown</p>
+                  </div>
+
+                  <div className="admin-report-location">
+
+                    <div className="location-info">
+                      <strong>Occupied Slots</strong>
+                      <span>{occupiedSlots} parking spaces</span>
+                    </div>
+
+                    <div className="location-progress">
+                      <div
+                        style={{
+                          width: `${slots.length
+                            ? (occupiedSlots / slots.length) * 100
+                            : 0}%`
+                        }}
+                      />
+                    </div>
+
+                  </div>
+
+                </div>
+
               </div>
-            </div>
 
-            <div className="admin-report-status">
+              {/* Booking Status */}
+              <div className="admin-report-panel">
 
-              <div>
-                <span className="status-dot completed-dot" />
-                <span>Completed</span>
-                <strong>980</strong>
+                <div className="admin-report-panel-heading">
+                  <div>
+                    <h2>Booking Summary</h2>
+                    <p>Reservation status breakdown</p>
+                  </div>
+                </div>
+
+                <div className="admin-report-status">
+
+                  <div>
+                    <span className="status-dot completed-dot" />
+                    <span>Completed</span>
+                    <strong>{completedBookings}</strong>
+                  </div>
+
+                  <div>
+                    <span className="status-dot active-dot" />
+                    <span>Active</span>
+                    <strong>{activeBookings}</strong>
+                  </div>
+
+                  <div>
+                    <span className="status-dot cancelled-dot" />
+                    <span>Cancelled</span>
+                    <strong>{cancelledBookings}</strong>
+                  </div>
+
+                </div>
+
+                <div className="admin-report-total">
+                  <span>Total Reservations</span>
+                  <strong>{totalBookings}</strong>
+                </div>
+
               </div>
 
-              <div>
-                <span className="status-dot active-dot" />
-                <span>Active</span>
-                <strong>185</strong>
-              </div>
+            </section>
 
-              <div>
-                <span className="status-dot cancelled-dot" />
-                <span>Cancelled</span>
-                <strong>85</strong>
-              </div>
+          </>
 
-            </div>
-
-            <div className="admin-report-total">
-              <span>Total Reservations</span>
-              <strong>1,250</strong>
-            </div>
-
-          </div>
-
-        </section>
+        )}
 
         <footer className="admin-reports-footer">
-          ParkEase Admin Analytics · Demonstration Data
+          ParkEase Admin Analytics · Live Database Reports
         </footer>
 
       </main>

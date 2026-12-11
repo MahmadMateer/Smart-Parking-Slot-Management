@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+
 import {
   LayoutDashboard,
   MapPin,
@@ -10,42 +12,64 @@ import {
   Car,
   Wallet,
   CheckCircle,
-  Download,
-  ArrowLeft
+  ArrowLeft,
+  RefreshCw
 } from 'lucide-react'
 
+import { getUserPayments } from '../services/paymentService'
 import './Payments.css'
 
 function Payments() {
-  const payments = [
-    {
-      id: 'TXN2026001',
-      booking: 'PK2026001',
-      location: 'MG Road, Bengaluru',
-      date: '10 Dec 2026',
-      method: 'UPI',
-      amount: 150,
-      status: 'Successful'
-    },
-    {
-      id: 'TXN2026002',
-      booking: 'PK2026002',
-      location: 'City Centre, Mangaluru',
-      date: '12 Dec 2026',
-      method: 'Credit Card',
-      amount: 50,
-      status: 'Successful'
-    },
-    {
-      id: 'TXN2026003',
-      booking: 'PK2026003',
-      location: 'Railway Station, Mysuru',
-      date: '08 Dec 2026',
-      method: 'UPI',
-      amount: 200,
-      status: 'Successful'
+  const [payments, setPayments] = useState([])
+  const [totalSpent, setTotalSpent] = useState(0)
+  const [successfulPayments, setSuccessfulPayments] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [errorMessage, setErrorMessage] = useState('')
+
+  const user = JSON.parse(localStorage.getItem('user') || 'null')
+
+  const loadPayments = async () => {
+    if (!user?.id) {
+      setErrorMessage('Please log in to view your payments.')
+      setLoading(false)
+      return
     }
-  ]
+
+    try {
+      setLoading(true)
+      setErrorMessage('')
+
+      const response = await getUserPayments(user.id)
+
+      setPayments(response.payments || [])
+      setTotalSpent(response.totalSpent || 0)
+      setSuccessfulPayments(response.successfulPayments || 0)
+    } catch (error) {
+      setErrorMessage(error.message || 'Unable to load payments.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadPayments()
+  }, [])
+
+  const handleLogout = () => {
+    localStorage.removeItem('user')
+    localStorage.removeItem('token')
+    window.location.href = '/login'
+  }
+
+  const formatDate = (date) => {
+    if (!date) return 'N/A'
+
+    return new Date(date).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    })
+  }
 
   return (
     <div className="payments-container">
@@ -95,10 +119,13 @@ function Payments() {
         </nav>
 
         <div className="sidebar-bottom">
-          <Link to="/" className="sidebar-link logout-link">
+          <button
+            className="sidebar-link logout-link"
+            onClick={handleLogout}
+          >
             <LogOut size={19} />
             <span>Logout</span>
-          </Link>
+          </button>
         </div>
 
       </aside>
@@ -112,10 +139,21 @@ function Payments() {
             <p>Track your parking payments and transactions.</p>
           </div>
 
-          <Link to="/user-dashboard" className="payments-back-btn">
-            <ArrowLeft size={17} />
-            Dashboard
-          </Link>
+          <div className="payments-header-actions">
+            <button
+              className="payments-refresh-btn"
+              onClick={loadPayments}
+              disabled={loading}
+            >
+              <RefreshCw size={17} />
+              Refresh
+            </button>
+
+            <Link to="/user-dashboard" className="payments-back-btn">
+              <ArrowLeft size={17} />
+              Dashboard
+            </Link>
+          </div>
         </header>
 
         {/* Payment Statistics */}
@@ -127,8 +165,8 @@ function Payments() {
             </div>
             <div>
               <p>Total Amount Spent</p>
-              <h2>₹400</h2>
-              <span>Across all bookings</span>
+              <h2>₹{totalSpent.toLocaleString('en-IN')}</h2>
+              <span>Successful payments</span>
             </div>
           </div>
 
@@ -138,7 +176,7 @@ function Payments() {
             </div>
             <div>
               <p>Successful Payments</p>
-              <h2>03</h2>
+              <h2>{String(successfulPayments).padStart(2, '0')}</h2>
               <span>Payments completed</span>
             </div>
           </div>
@@ -149,8 +187,14 @@ function Payments() {
             </div>
             <div>
               <p>Payment Methods</p>
-              <h2>02</h2>
-              <span>UPI and Credit Card</span>
+              <h2>
+                {new Set(
+                  payments
+                    .filter(p => p.status === 'SUCCESSFUL')
+                    .map(p => p.method)
+                ).size}
+              </h2>
+              <span>Methods used</span>
             </div>
           </div>
 
@@ -162,7 +206,7 @@ function Payments() {
           <div className="payment-history-heading">
             <div>
               <h2>Transaction History</h2>
-              <p>Your recent parking payment records.</p>
+              <p>Your actual payment records.</p>
             </div>
           </div>
 
@@ -173,7 +217,6 @@ function Payments() {
                 <tr>
                   <th>Transaction ID</th>
                   <th>Booking ID</th>
-                  <th>Location</th>
                   <th>Date</th>
                   <th>Method</th>
                   <th>Amount</th>
@@ -182,22 +225,48 @@ function Payments() {
               </thead>
 
               <tbody>
-                {payments.map((payment) => (
-                  <tr key={payment.id}>
-                    <td className="transaction-id">{payment.id}</td>
-                    <td>{payment.booking}</td>
-                    <td>{payment.location}</td>
-                    <td>{payment.date}</td>
-                    <td>{payment.method}</td>
-                    <td className="payment-amount">₹{payment.amount}</td>
-                    <td>
-                      <span className="payment-success">
-                        <CheckCircle size={14} />
-                        {payment.status}
-                      </span>
+
+                {loading ? (
+                  <tr>
+                    <td colSpan="6">Loading payments...</td>
+                  </tr>
+                ) : errorMessage ? (
+                  <tr>
+                    <td colSpan="6">{errorMessage}</td>
+                  </tr>
+                ) : payments.length === 0 ? (
+                  <tr>
+                    <td colSpan="6">
+                      No payment records found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  payments.map(payment => (
+                    <tr key={payment.id}>
+                      <td className="transaction-id">
+                        {payment.transactionId}
+                      </td>
+
+                      <td>{payment.bookingId}</td>
+
+                      <td>{formatDate(payment.date)}</td>
+
+                      <td>{payment.method}</td>
+
+                      <td className="payment-amount">
+                        ₹{payment.amount}
+                      </td>
+
+                      <td>
+                        <span className="payment-success">
+                          <CheckCircle size={14} />
+                          {payment.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+
               </tbody>
 
             </table>
@@ -214,8 +283,9 @@ function Payments() {
           <div>
             <h3>Secure Payment Experience</h3>
             <p>
-              Your payment information is displayed securely.
-              Online payment gateway integration will be added later.
+              Payment records are retrieved from the ParkEase database.
+              The current system uses demo payment records and does not
+              process real transactions.
             </p>
           </div>
         </section>

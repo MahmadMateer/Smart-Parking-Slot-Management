@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
 import {
   LayoutDashboard,
   CarFront,
@@ -14,23 +16,68 @@ import {
   Save
 } from 'lucide-react'
 
-import { Link } from 'react-router-dom'
+import { adminLogout } from '../services/adminService'
+
 import './AdminSettings.css'
 
 function AdminSettings() {
-  const [adminName, setAdminName] = useState('Administrator')
-  const [email, setEmail] = useState('admin@parkease.com')
-  const [notifications, setNotifications] = useState(true)
-  const [bookingAlerts, setBookingAlerts] = useState(true)
+  const navigate = useNavigate()
+
+  // Load admin information
+  const admin = JSON.parse(
+    localStorage.getItem('admin') || '{}'
+  )
+
+  // Load previously saved settings
+  const savedSettings = JSON.parse(
+    localStorage.getItem('adminSettings') || '{}'
+  )
+
+  const [adminName, setAdminName] = useState(
+    savedSettings.adminName || admin.name || 'Administrator'
+  )
+
+  const [email, setEmail] = useState(
+    savedSettings.email || admin.email || 'admin@parkease.com'
+  )
+
+  const [notifications, setNotifications] = useState(
+    savedSettings.notifications ?? true
+  )
+
+  const [bookingAlerts, setBookingAlerts] = useState(
+    savedSettings.bookingAlerts ?? true
+  )
+
   const [message, setMessage] = useState('')
 
+  // Save settings in browser storage
   const handleSave = (e) => {
     e.preventDefault()
+
+    const settings = {
+      adminName,
+      email,
+      notifications,
+      bookingAlerts
+    }
+
+    localStorage.setItem(
+      'adminSettings',
+      JSON.stringify(settings)
+    )
+
     setMessage('Settings saved successfully!')
 
     setTimeout(() => {
       setMessage('')
     }, 3000)
+  }
+
+  // Admin logout
+  const handleLogout = () => {
+    adminLogout()
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -74,9 +121,14 @@ function AdminSettings() {
 
         </nav>
 
-        <Link to="/login" className="admin-logout">
-          <LogOut size={19} /> Logout
-        </Link>
+        <button
+          type="button"
+          className="admin-logout"
+          onClick={handleLogout}
+        >
+          <LogOut size={19} />
+          Logout
+        </button>
 
       </aside>
 
@@ -163,7 +215,7 @@ function AdminSettings() {
 
               <div>
                 <strong>Email Notifications</strong>
-                <p>Receive important system updates through email.</p>
+                <p>Enable email notification preferences.</p>
               </div>
 
               <input
@@ -178,7 +230,7 @@ function AdminSettings() {
 
               <div>
                 <strong>Booking Alerts</strong>
-                <p>Get notified when a new parking booking is created.</p>
+                <p>Enable alerts for new parking bookings.</p>
               </div>
 
               <input

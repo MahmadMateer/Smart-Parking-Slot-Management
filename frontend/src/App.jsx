@@ -23,10 +23,12 @@ import AdminUsers from './pages/AdminUsers'
 import AdminReports from './pages/AdminReports'
 import AdminSettings from './pages/AdminSettings'
 
+// Route Protection
+import ProtectedAdminRoute from './components/ProtectedAdminRoute'
+
 function App() {
   return (
     <BrowserRouter>
-
       <Routes>
 
         {/* Home */}
@@ -44,13 +46,15 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
 
-        {/* Admin Routes */}
-        <Route path="/admin-dashboard" element={<AdminDashboard />} />
-        <Route path="/admin-parking-slots" element={<AdminParkingSlots />} />
-        <Route path="/admin-bookings" element={<AdminBookings />} />
-        <Route path="/admin-users" element={<AdminUsers />} />
-        <Route path="/admin-reports" element={<AdminReports />} />
-        <Route path="/admin-settings" element={<AdminSettings />} />
+        {/* Protected Admin Routes */}
+        <Route element={<ProtectedAdminRoute />}>
+          <Route path="/admin-dashboard" element={<AdminDashboard />} />
+          <Route path="/admin-parking-slots" element={<AdminParkingSlots />} />
+          <Route path="/admin-bookings" element={<AdminBookings />} />
+          <Route path="/admin-users" element={<AdminUsers />} />
+          <Route path="/admin-reports" element={<AdminReports />} />
+          <Route path="/admin-settings" element={<AdminSettings />} />
+        </Route>
 
         {/* 404 Page */}
         <Route
@@ -64,7 +68,6 @@ function App() {
         />
 
       </Routes>
-
     </BrowserRouter>
   )
 }

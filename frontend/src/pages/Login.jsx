@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ParkingCircle,
   Mail,
@@ -11,9 +11,13 @@ import {
   UserRound,
 } from 'lucide-react'
 
+import { loginUser } from '../services/authService'
+import { adminLogin } from '../services/adminService'
 import './Login.css'
 
 function Login() {
+  const navigate = useNavigate()
+
   const [showPassword, setShowPassword] = useState(false)
   const [userType, setUserType] = useState('user')
 
@@ -50,20 +54,59 @@ function Login() {
       return
     }
 
-    if (form.password.length < 6) {
-      setError('Password must contain at least 6 characters.')
-      return
-    }
-
     setLoading(true)
 
     try {
-      // Backend login API will be connected here.
-      setMessage(
-        'Your login form is ready. Backend authentication will be connected once the API is available.'
+      const credentials = {
+        email: form.email.trim(),
+        password: form.password,
+      }
+
+      // ADMIN LOGIN
+      if (userType === 'admin') {
+        // Clear previous user session
+        localStorage.removeItem('user')
+        localStorage.removeItem('token')
+        localStorage.removeItem('admin')
+
+        const response = await adminLogin(credentials)
+
+        if (!response.success || !response.token || !response.admin) {
+          throw new Error(response.message || 'Admin login failed.')
+        }
+
+        setMessage('Admin login successful! Redirecting...')
+
+        navigate('/admin-dashboard')
+        return
+      }
+
+      // USER LOGIN
+      // Clear previous admin session
+      localStorage.removeItem('token')
+      localStorage.removeItem('admin')
+
+      const response = await loginUser(credentials)
+
+      if (!response.success || !response.user) {
+        throw new Error(response.message || 'Login failed.')
+      }
+
+      localStorage.setItem('user', JSON.stringify(response.user))
+
+      localStorage.setItem(
+        'rememberMe',
+        form.rememberMe ? 'true' : 'false'
       )
-    } catch {
-      setError('Something went wrong. Please try again.')
+
+      setMessage('Login successful! Redirecting...')
+
+      navigate('/user-dashboard')
+
+    } catch (err) {
+      setError(
+        err.message || 'Unable to connect to the server. Please try again.'
+      )
     } finally {
       setLoading(false)
     }
@@ -127,7 +170,11 @@ function Login() {
             <button
               type="button"
               className={userType === 'user' ? 'account-active' : ''}
-              onClick={() => setUserType('user')}
+              onClick={() => {
+                setUserType('user')
+                setError('')
+                setMessage('')
+              }}
             >
               <UserRound size={18} />
               User Login
@@ -136,7 +183,11 @@ function Login() {
             <button
               type="button"
               className={userType === 'admin' ? 'account-active' : ''}
-              onClick={() => setUserType('admin')}
+              onClick={() => {
+                setUserType('admin')
+                setError('')
+                setMessage('')
+              }}
             >
               <ShieldCheck size={18} />
               Admin Login
@@ -207,7 +258,9 @@ function Login() {
               <button
                 type="button"
                 className="forgot-password"
-                onClick={() => setMessage('Password recovery will be available after backend integration.')}
+                onClick={() =>
+                  setMessage('Password recovery is not available yet.')
+                }
               >
                 Forgot password?
               </button>
@@ -231,16 +284,24 @@ function Login() {
               className="login-submit"
               disabled={loading}
             >
-              {loading ? 'Please wait...' : 'Sign In'}
+              {loading
+                ? 'Please wait...'
+                : userType === 'admin'
+                  ? 'Admin Sign In'
+                  : 'Sign In'
+              }
+
               {!loading && <ArrowRight size={18} />}
             </button>
 
           </form>
 
-          <div className="register-link">
-            Don't have an account?
-            <Link to="/register"> Create Account</Link>
-          </div>
+          {userType === 'user' && (
+            <div className="register-link">
+              Don't have an account?
+              <Link to="/register"> Create Account</Link>
+            </div>
+          )}
 
           <div className="secure-note">
             <ShieldCheck size={15} />
@@ -255,4 +316,4 @@ function Login() {
   )
 }
 
-export default Login
+export default Login;

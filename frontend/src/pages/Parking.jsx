@@ -13,7 +13,8 @@ import {
   CheckCircle2,
   Navigation,
   Map,
-  Zap
+  Zap,
+  User
 } from 'lucide-react'
 
 import { Link } from 'react-router-dom'
@@ -31,8 +32,11 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './Parking.css'
 
+import { getParkingSlots } from '../services/parkingService'
+import { createBooking } from '../services/bookingService'
 
-// Vehicle types and their parking price multipliers
+
+// Vehicle types
 const vehicleTypes = [
   { name: 'Bike', icon: Bike, multiplier: 0.5 },
   { name: 'Car', icon: CarFront, multiplier: 1 },
@@ -104,7 +108,7 @@ const parkingLocations = [
 ]
 
 
-// Fix Leaflet marker icons in Vite
+// Fix Leaflet marker icons
 delete L.Icon.Default.prototype._getIconUrl
 
 L.Icon.Default.mergeOptions({
@@ -119,7 +123,7 @@ L.Icon.Default.mergeOptions({
 })
 
 
-// Move map when city changes
+// Update map when city changes
 function MapUpdater({ center }) {
   const map = useMap()
 
@@ -134,13 +138,24 @@ function MapUpdater({ center }) {
 
 
 function Parking() {
+
   const [location, setLocation] = useState('Bengaluru')
   const [vehicle, setVehicle] = useState('Car')
   const [duration, setDuration] = useState(1)
 
   const [selectedSlot, setSelectedSlot] = useState(null)
   const [selectedParking, setSelectedParking] = useState(null)
-  const [confirmed, setConfirmed] = useState(false)
+
+  // Backend data
+  const [backendSlots, setBackendSlots] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  // Booking data
+  const [vehicleNumber, setVehicleNumber] = useState('')
+  const [bookingLoading, setBookingLoading] = useState(false)
+  const [bookingError, setBookingError] = useState('')
+  const [bookingDetails, setBookingDetails] = useState(null)
 
 
   const cityCoordinates = {
@@ -150,7 +165,52 @@ function Parking() {
   }
 
 
-  // Filter parking locations by city and vehicle
+  // Fetch parking slots from Flask backend
+  const fetchSlots = async () => {
+
+    try {
+      setLoading(true)
+      setError('')
+
+      const response = await getParkingSlots()
+
+      setBackendSlots(response.slots || [])
+
+    } catch (err) {
+
+      console.error('Parking slots error:', err)
+
+      setError(
+        'Unable to load parking slots. Please check whether the backend server is running.'
+      )
+
+    } finally {
+      setLoading(false)
+    }
+  }
+
+
+  useEffect(() => {
+    fetchSlots()
+  }, [])
+
+
+  // Map frontend vehicle names to backend vehicle types
+  const getBackendVehicleType = () => {
+
+    if (vehicle === 'Bike') {
+      return 'BIKE'
+    }
+
+    if (vehicle === 'Electric Car') {
+      return 'EV'
+    }
+
+    return 'CAR'
+  }
+
+
+  // Filter locations
   const cityParking = parkingLocations.filter(
     (parking) =>
       parking.city === location &&
@@ -158,17 +218,18 @@ function Parking() {
   )
 
 
-  // Keep selected location valid after changing vehicle or city
+  // Active parking location
   const activeParking =
     cityParking.find(
       (parking) => parking.id === selectedParking?.id
     ) || cityParking[0]
 
 
-  // Get selected vehicle pricing
+  // Selected vehicle information
   const selectedVehicle = vehicleTypes.find(
     (item) => item.name === vehicle
   )
+
 
   const pricePerHour = activeParking
     ? Math.round(activeParking.price * selectedVehicle.multiplier)
@@ -177,21 +238,32 @@ function Parking() {
   const total = pricePerHour * duration
 
 
-  // Demo slots
-  const slots = Array.from(
-    { length: 12 },
-    (_, index) => `P-${String(index + 1).padStart(2, '0')}`
+  // Get slots from backend according to vehicle
+  const filteredSlots = backendSlots.filter(
+    (slot) =>
+      slot.vehicleType === getBackendVehicleType()
   )
 
-  const occupiedSlots = ['P-02', 'P-05', 'P-08', 'P-11']
+
+  // Available and occupied counts
+  const availableCount = filteredSlots.filter(
+    (slot) => slot.status === 'AVAILABLE'
+  ).length
+
+  const occupiedCount = filteredSlots.filter(
+    (slot) => slot.status !== 'AVAILABLE'
+  ).length
 
 
+  // Reset booking
   const resetBooking = () => {
     setSelectedSlot(null)
-    setConfirmed(false)
+    setBookingDetails(null)
+    setBookingError('')
   }
 
 
+  // Change city
   const handleCityChange = (city) => {
     setLocation(city)
     setSelectedParking(null)
@@ -199,6 +271,7 @@ function Parking() {
   }
 
 
+  // Change vehicle
   const handleVehicleChange = (type) => {
     setVehicle(type)
     setSelectedParking(null)
@@ -206,35 +279,113 @@ function Parking() {
   }
 
 
+  // Select parking location
   const handleParkingSelect = (parking) => {
     setSelectedParking(parking)
     resetBooking()
   }
 
 
-  const handleBooking = () => {
+  // Select slot
+  const handleSlotSelect = (slot) => {
+
+    if (slot.status !== 'AVAILABLE') {
+      return
+    }
+
+    setSelectedSlot(slot)
+    setBookingDetails(null)
+    setBookingError('')
+  }
+
+
+  // Real booking using Flask backend
+  const handleBooking = async () => {
+
+    setBookingError('')
+
     if (!activeParking) {
-      alert('No suitable parking location is available for this vehicle.')
+      setBookingError('No suitable parking location is available.')
       return
     }
 
     if (!selectedSlot) {
-      alert('Please select a parking slot.')
+      setBookingError('Please select a parking slot.')
       return
     }
 
-    setConfirmed(true)
+    if (!vehicleNumber.trim()) {
+      setBookingError('Please enter your vehicle number.')
+      return
+    }
+
+    // Get logged-in user
+    const user = JSON.parse(
+      localStorage.getItem('user') || 'null'
+    )
+
+    if (!user || !user.id) {
+      setBookingError('Please login before booking a parking slot.')
+      return
+    }
+
+    setBookingLoading(true)
+
+    try {
+
+      const response = await createBooking({
+        userId: user.id,
+        slotId: selectedSlot.id,
+        vehicleNumber: vehicleNumber.trim().toUpperCase()
+      })
+
+      if (!response.success) {
+        throw new Error(
+          response.message || 'Booking failed. Please try again.'
+        )
+      }
+
+      setBookingDetails({
+        slotNumber: selectedSlot.slotNumber,
+        vehicleNumber: vehicleNumber.trim().toUpperCase(),
+        vehicle,
+        parkingName: activeParking.name,
+        amount: total,
+        booking: response.booking || null
+      })
+
+      // Clear selected slot after successful booking
+      setSelectedSlot(null)
+
+      // Refresh slots from database
+      await fetchSlots()
+
+    } catch (err) {
+
+      console.error('Booking error:', err)
+
+      setBookingError(
+        err.message || 'Unable to complete booking. Please try again.'
+      )
+
+    } finally {
+      setBookingLoading(false)
+    }
   }
 
 
+  // Google Maps directions
   const openDirections = (parking) => {
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${parking.lat},${parking.lng}`
+
+    const url =
+      `https://www.google.com/maps/dir/?api=1&destination=${parking.lat},${parking.lng}`
 
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
 
   return (
+
     <div className="parking-page">
 
       {/* Header */}
@@ -257,6 +408,7 @@ function Parking() {
 
         {/* Page Heading */}
         <div className="parking-title">
+
           <span>SMART PARKING</span>
 
           <h1>Find Your Parking Space</h1>
@@ -265,6 +417,7 @@ function Parking() {
             Find suitable parking spaces for bikes, cars,
             trucks, buses and more.
           </p>
+
         </div>
 
 
@@ -302,9 +455,11 @@ function Parking() {
             <div className="vehicle-options">
 
               {vehicleTypes.map((item) => {
+
                 const VehicleIcon = item.icon
 
                 return (
+
                   <button
                     type="button"
                     key={item.name}
@@ -315,9 +470,13 @@ function Parking() {
                     }
                     onClick={() => handleVehicleChange(item.name)}
                   >
+
                     <VehicleIcon size={19} />
+
                     {item.name}
+
                   </button>
+
                 )
               })}
 
@@ -338,7 +497,7 @@ function Parking() {
               value={duration}
               onChange={(e) => {
                 setDuration(Number(e.target.value))
-                setConfirmed(false)
+                setBookingDetails(null)
               }}
             >
               <option value="1">1 Hour</option>
@@ -359,6 +518,7 @@ function Parking() {
           <div className="parking-map-heading">
 
             <div>
+
               <span>EXPLORE LOCATIONS</span>
 
               <h2>Parking Locations on Map</h2>
@@ -366,6 +526,7 @@ function Parking() {
               <p>
                 Find parking places suitable for your vehicle.
               </p>
+
             </div>
 
             <div className="map-heading-icon">
@@ -455,12 +616,14 @@ function Parking() {
           <div className="nearby-heading">
 
             <div>
+
               <h2>Available Parking Places</h2>
 
               <p>
                 {cityParking.length} suitable locations for {vehicle}
                 {' '}in {location}
               </p>
+
             </div>
 
           </div>
@@ -508,7 +671,7 @@ function Parking() {
 
                     <div>
                       <strong>{parking.slots}</strong>
-                      <span>Available Slots</span>
+                      <span>Demo Slots</span>
                     </div>
 
                     <div>
@@ -552,6 +715,7 @@ function Parking() {
           ) : (
 
             <div className="no-parking-message">
+
               <ParkingCircle size={35} />
 
               <h3>No suitable parking found</h3>
@@ -569,7 +733,7 @@ function Parking() {
         </section>
 
 
-        {/* Parking Slots */}
+        {/* Backend Parking Slots */}
         {activeParking && (
 
           <section className="parking-selection">
@@ -577,9 +741,13 @@ function Parking() {
             <div className="slot-heading">
 
               <div>
+
                 <h2>Choose Your Parking Slot</h2>
 
-                <p>{activeParking.name}</p>
+                <p>
+                  {activeParking.name}
+                </p>
+
               </div>
 
 
@@ -605,96 +773,218 @@ function Parking() {
             </div>
 
 
-            <div className="parking-grid">
+            {/* Backend Status */}
+            <div className="nearby-card-info">
 
-              {slots.map((slot) => {
+              <div>
+                <strong>{availableCount}</strong>
+                <span>Available Slots</span>
+              </div>
 
-                const occupied = occupiedSlots.includes(slot)
-
-                return (
-
-                  <button
-                    key={slot}
-                    disabled={occupied}
-                    onClick={() => {
-                      setSelectedSlot(slot)
-                      setConfirmed(false)
-                    }}
-                    className={`parking-slot
-                      ${occupied ? 'slot-occupied' : ''}
-                      ${selectedSlot === slot ? 'slot-selected' : ''}`}
-                  >
-
-                    {(() => {
-                      const VehicleIcon = selectedVehicle.icon
-                      return <VehicleIcon size={25} />
-                    })()}
-
-                    <strong>{slot}</strong>
-
-                    <small>
-                      {occupied ? 'Occupied' : 'Available'}
-                    </small>
-
-                  </button>
-
-                )
-              })}
+              <div>
+                <strong>{occupiedCount}</strong>
+                <span>Occupied Slots</span>
+              </div>
 
             </div>
+
+
+            {/* Loading */}
+            {loading && (
+              <p>Loading parking slots from backend...</p>
+            )}
+
+
+            {/* Error */}
+            {!loading && error && (
+
+              <div className="no-parking-message">
+
+                <h3>Unable to load slots</h3>
+
+                <p>{error}</p>
+
+                <button onClick={fetchSlots}>
+                  Try Again
+                </button>
+
+              </div>
+
+            )}
+
+
+            {/* Parking Grid */}
+            {!loading && !error && (
+
+              filteredSlots.length > 0 ? (
+
+                <div className="parking-grid">
+
+                  {filteredSlots.map((slot) => {
+
+                    const occupied = slot.status !== 'AVAILABLE'
+
+                    const isSelected =
+                      selectedSlot?.id === slot.id
+
+                    return (
+
+                      <button
+                        key={slot.id}
+                        disabled={occupied}
+                        onClick={() => handleSlotSelect(slot)}
+                        className={`parking-slot
+                          ${occupied ? 'slot-occupied' : ''}
+                          ${isSelected ? 'slot-selected' : ''}`}
+                      >
+
+                        {(() => {
+                          const VehicleIcon = selectedVehicle.icon
+                          return <VehicleIcon size={25} />
+                        })()}
+
+                        <strong>{slot.slotNumber}</strong>
+
+                        <small>
+                          {occupied ? 'Occupied' : 'Available'}
+                        </small>
+
+                      </button>
+
+                    )
+                  })}
+
+                </div>
+
+              ) : (
+
+                <div className="no-parking-message">
+
+                  <ParkingCircle size={35} />
+
+                  <h3>No slots found for {vehicle}</h3>
+
+                  <p>
+                    There are no backend slots available for this
+                    vehicle category.
+                  </p>
+
+                </div>
+
+              )
+
+            )}
 
 
             {/* Booking Summary */}
-            <div className="parking-summary">
+            {!loading && !error && filteredSlots.length > 0 && (
 
-              <div>
-                <span>Vehicle</span>
-                <strong>{vehicle}</strong>
+              <div className="parking-summary">
+
+                <div>
+                  <span>Vehicle</span>
+                  <strong>{vehicle}</strong>
+                </div>
+
+                <div>
+                  <span>Selected Slot</span>
+                  <strong>
+                    {selectedSlot?.slotNumber || 'Not selected'}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Duration</span>
+                  <strong>{duration} Hour(s)</strong>
+                </div>
+
+                <div>
+                  <span>Estimated Amount</span>
+
+                  <strong className="parking-price">
+                    <IndianRupee size={17} />
+                    {total}
+                  </strong>
+                </div>
+
+                {/* Vehicle Number */}
+                <div className="booking-vehicle-field">
+
+                  <label htmlFor="vehicle-number">
+                    <CarFront size={17} />
+                    Vehicle Registration Number
+                  </label>
+
+                  <input
+                    id="vehicle-number"
+                    type="text"
+                    placeholder="Example: KA01AB1234"
+                    value={vehicleNumber}
+                    onChange={(e) => {
+                      setVehicleNumber(e.target.value.toUpperCase())
+                      setBookingError('')
+                    }}
+                    maxLength={15}
+                  />
+
+                </div>
+
+
+                {bookingError && (
+
+                  <div className="login-feedback login-error" role="alert">
+                    {bookingError}
+                  </div>
+
+                )}
+
+
+                <button
+                  onClick={handleBooking}
+                  disabled={!selectedSlot || bookingLoading}
+                >
+                  {bookingLoading
+                    ? 'Processing Booking...'
+                    : 'Confirm Booking'}
+                </button>
+
               </div>
 
-              <div>
-                <span>Selected Slot</span>
-                <strong>{selectedSlot || 'Not selected'}</strong>
-              </div>
-
-              <div>
-                <span>Duration</span>
-                <strong>{duration} Hour(s)</strong>
-              </div>
-
-              <div>
-                <span>Estimated Amount</span>
-
-                <strong className="parking-price">
-                  <IndianRupee size={17} />
-                  {total}
-                </strong>
-              </div>
-
-              <button onClick={handleBooking}>
-                Confirm Booking
-              </button>
-
-            </div>
+            )}
 
 
-            {confirmed && (
+            {/* Successful Booking */}
+            {bookingDetails && (
 
               <div className="booking-success">
 
-                <CheckCircle2 size={22} />
+                <CheckCircle2 size={25} />
 
                 <div>
-                  <strong>Booking request created!</strong>
+
+                  <strong>Booking Successful!</strong>
 
                   <p>
-                    {vehicle} — {selectedSlot} at {activeParking.name}
-                    {' '}— ₹{total}
+                    Your {bookingDetails.vehicle} parking slot
+                    {' '}{bookingDetails.slotNumber} has been booked.
+                  </p>
+
+                  <p>
+                    Vehicle Number: {bookingDetails.vehicleNumber}
+                  </p>
+
+                  <p>
+                    Parking Location: {bookingDetails.parkingName}
+                  </p>
+
+                  <p>
+                    Estimated Amount: ₹{bookingDetails.amount}
                   </p>
 
                   <small>
-                    Demo only. Actual booking requires backend integration.
+                    Your booking has been saved to the database.
                   </small>
+
                 </div>
 
               </div>
@@ -707,7 +997,9 @@ function Parking() {
 
 
         <p className="parking-rate">
-          Displayed prices and parking availability are demonstration data.
+          Parking locations and prices are demonstration data.
+          Slot availability and bookings are connected to the Flask backend.
+          Slots are not yet linked to individual locations.
         </p>
 
       </main>

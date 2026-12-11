@@ -12,10 +12,13 @@ import {
 } from 'lucide-react'
 
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
 import './App.css'
 
-function App() {
+function Home() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const navigate = useNavigate()
 
   return (
     <div className="website">
@@ -23,25 +26,68 @@ function App() {
       {/* NAVIGATION */}
       <nav className="navbar">
 
-        <a href="#home" className="brand">
+        <a
+          href="#home"
+          className="brand"
+          onClick={() => setMenuOpen(false)}
+        >
           <div className="brand-icon">
             <ParkingCircle size={28} />
           </div>
-          <span>Park<span className="gold">Ease</span></span>
+
+          <span>
+            Park<span className="gold">Ease</span>
+          </span>
         </a>
 
         <div className={`nav-links ${menuOpen ? 'active' : ''}`}>
-          <a href="#home" onClick={() => setMenuOpen(false)}>Home</a>
-          <a href="#features" onClick={() => setMenuOpen(false)}>Features</a>
-          <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How It Works</a>
-          <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
+
+          <a
+            href="#home"
+            onClick={() => setMenuOpen(false)}
+          >
+            Home
+          </a>
+
+          <a
+            href="#features"
+            onClick={() => setMenuOpen(false)}
+          >
+            Features
+          </a>
+
+          <a
+            href="#how-it-works"
+            onClick={() => setMenuOpen(false)}
+          >
+            How It Works
+          </a>
+
+          <a
+            href="#about"
+            onClick={() => setMenuOpen(false)}
+          >
+            About
+          </a>
+
         </div>
 
         <div className="nav-actions">
-          <button className="login-btn">Login</button>
-          <button className="register-btn">
+
+          <button
+            className="login-btn"
+            onClick={() => navigate('/login')}
+          >
+            Login
+          </button>
+
+          <button
+            className="register-btn"
+            onClick={() => navigate('/register')}
+          >
             Get Started <ArrowRight size={16} />
           </button>
+
         </div>
 
         <button
@@ -77,18 +123,28 @@ function App() {
           </p>
 
           <div className="hero-buttons">
-            <button className="primary-btn">
+
+            <button
+              className="primary-btn"
+              onClick={() => navigate('/parking')}
+            >
               Find Parking <ArrowRight size={18} />
             </button>
 
-            <button className="secondary-btn">
+            <button
+              className="secondary-btn"
+              onClick={() => navigate('/login')}
+            >
               Explore Platform
             </button>
+
           </div>
 
           <div className="trust-info">
             <ShieldCheck size={19} />
-            <span>Smart, convenient and secure parking management</span>
+            <span>
+              Smart, convenient and secure parking management
+            </span>
           </div>
 
         </div>
@@ -99,14 +155,19 @@ function App() {
           <div className="parking-card">
 
             <div className="parking-card-header">
+
               <div>
-                <span className="small-label">PARKING OVERVIEW</span>
+                <span className="small-label">
+                  PARKING OVERVIEW
+                </span>
+
                 <h3>Parking Availability</h3>
               </div>
 
               <span className="live-badge">
                 <span></span> LIVE
               </span>
+
             </div>
 
             <div className="availability-box">
@@ -177,12 +238,21 @@ function App() {
             </div>
 
             <div className="parking-legend">
-              <span><i className="green-dot"></i> Available</span>
-              <span><i className="red-dot"></i> Occupied</span>
-              <span><i className="blue-dot"></i> Selected</span>
+              <span>
+                <i className="green-dot"></i> Available
+              </span>
+
+              <span>
+                <i className="red-dot"></i> Occupied
+              </span>
+
+              <span>
+                <i className="blue-dot"></i> Selected
+              </span>
             </div>
 
             <div className="booking-preview">
+
               <div className="booking-icon">
                 <MapPin size={21} />
               </div>
@@ -193,11 +263,13 @@ function App() {
               </div>
 
               <CheckCircle2 className="booking-check" />
+
             </div>
 
           </div>
 
           <div className="floating-card">
+
             <div className="floating-icon">
               <Zap size={20} />
             </div>
@@ -206,6 +278,7 @@ function App() {
               <strong>Quick Booking</strong>
               <p>Save your valuable time</p>
             </div>
+
           </div>
 
         </div>
@@ -241,7 +314,10 @@ function App() {
       <section className="features-section" id="features">
 
         <div className="section-heading">
-          <span className="section-tag">WHY CHOOSE PARKEASE?</span>
+
+          <span className="section-tag">
+            WHY CHOOSE PARKEASE?
+          </span>
 
           <h2>
             Parking, <span>Reimagined.</span>
@@ -251,11 +327,13 @@ function App() {
             A smarter platform designed to make parking simple,
             efficient and convenient.
           </p>
+
         </div>
 
         <div className="features-grid">
 
           <div className="feature-card">
+
             <div className="feature-icon">
               <MapPin />
             </div>
@@ -266,9 +344,11 @@ function App() {
               Discover parking locations and identify suitable
               spaces with ease.
             </p>
+
           </div>
 
           <div className="feature-card">
+
             <div className="feature-icon">
               <Clock />
             </div>
@@ -279,9 +359,11 @@ function App() {
               Check parking availability and reserve a space
               before reaching your destination.
             </p>
+
           </div>
 
           <div className="feature-card">
+
             <div className="feature-icon">
               <ShieldCheck />
             </div>
@@ -292,6 +374,7 @@ function App() {
               Manage your parking reservations through a
               reliable and user-friendly platform.
             </p>
+
           </div>
 
         </div>
@@ -302,7 +385,10 @@ function App() {
       <section className="how-section" id="how-it-works">
 
         <div className="section-heading">
-          <span className="section-tag">FOUR SIMPLE STEPS</span>
+
+          <span className="section-tag">
+            FOUR SIMPLE STEPS
+          </span>
 
           <h2>
             How It <span>Works.</span>
@@ -311,6 +397,7 @@ function App() {
           <p>
             From searching to parking, everything is made simple.
           </p>
+
         </div>
 
         <div className="steps-grid">
@@ -347,11 +434,15 @@ function App() {
       <footer className="footer" id="about">
 
         <a href="#home" className="brand footer-brand">
+
           <div className="brand-icon">
             <ParkingCircle size={26} />
           </div>
 
-          <span>Park<span className="gold">Ease</span></span>
+          <span>
+            Park<span className="gold">Ease</span>
+          </span>
+
         </a>
 
         <p>
@@ -370,4 +461,4 @@ function App() {
   )
 }
 
-export default App
+export default Home
