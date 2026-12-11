@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
-// Main Pages
+// Home
 import Home from './Home'
 
 // Authentication
@@ -19,44 +19,40 @@ import Settings from './pages/Settings'
 import AdminDashboard from './pages/AdminDashboard'
 import AdminParkingSlots from './pages/AdminParkingSlots'
 import AdminBookings from './pages/AdminBookings'
+import AdminUsers from './pages/AdminUsers'
+import AdminReports from './pages/AdminReports'
+import AdminSettings from './pages/AdminSettings'
 
 function App() {
   return (
     <BrowserRouter>
+
       <Routes>
 
-        {/* Home Page */}
+        {/* Home */}
         <Route path="/" element={<Home />} />
 
-        {/* Authentication Pages */}
+        {/* Authentication */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        {/* User Dashboard */}
+        {/* User Routes */}
         <Route path="/user-dashboard" element={<UserDashboard />} />
-
-        {/* User Features */}
         <Route path="/parking" element={<Parking />} />
         <Route path="/my-bookings" element={<MyBookings />} />
         <Route path="/payments" element={<Payments />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
 
-        {/* Admin Dashboard */}
+        {/* Admin Routes */}
         <Route path="/admin-dashboard" element={<AdminDashboard />} />
+        <Route path="/admin-parking-slots" element={<AdminParkingSlots />} />
+        <Route path="/admin-bookings" element={<AdminBookings />} />
+        <Route path="/admin-users" element={<AdminUsers />} />
+        <Route path="/admin-reports" element={<AdminReports />} />
+        <Route path="/admin-settings" element={<AdminSettings />} />
 
-        {/* Admin Management Pages */}
-        <Route
-          path="/admin-parking-slots"
-          element={<AdminParkingSlots />}
-        />
-
-        <Route
-          path="/admin-bookings"
-          element={<AdminBookings />}
-        />
-
-        {/* Page Not Found */}
+        {/* 404 Page */}
         <Route
           path="*"
           element={
@@ -68,6 +64,7 @@ function App() {
         />
 
       </Routes>
+
     </BrowserRouter>
   )
 }

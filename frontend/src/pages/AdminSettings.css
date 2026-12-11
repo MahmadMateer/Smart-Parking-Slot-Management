@@ -1,0 +1,220 @@
+.admin-settings {
+  display: flex;
+  min-height: 100vh;
+  background: #f5f7fb;
+  color: #14233c;
+}
+
+/* Main Content */
+
+.admin-settings-main {
+  flex: 1;
+  padding: 40px;
+  margin-left: 260px;
+}
+
+.admin-settings-header {
+  margin-bottom: 30px;
+}
+
+.admin-settings-header span {
+  color: #b18b48;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.admin-settings-header h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 30px;
+  margin: 8px 0;
+}
+
+.admin-settings-header p {
+  color: #7a8495;
+  font-size: 14px;
+}
+
+/* Settings Cards */
+
+.settings-card {
+  background: white;
+  border: 1px solid #e9edf3;
+  border-radius: 14px;
+  padding: 26px;
+  margin-bottom: 22px;
+  box-shadow: 0 5px 20px rgba(16, 33, 61, 0.035);
+}
+
+.settings-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.settings-heading-icon {
+  width: 46px;
+  height: 46px;
+  background: #f5f0e6;
+  color: #a9823e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.settings-card-heading h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 19px;
+  margin-bottom: 5px;
+}
+
+.settings-card-heading p {
+  color: #8992a1;
+  font-size: 13px;
+}
+
+/* Profile Form */
+
+.settings-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.settings-field label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.settings-field input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #e0e5ed;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+  color: #14233c;
+  background: white;
+}
+
+.settings-field input:focus {
+  border-color: #b18b48;
+  box-shadow: 0 0 0 3px rgba(177, 139, 72, 0.1);
+}
+
+/* Notification Options */
+
+.admin-setting-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-top: 1px solid #edf0f4;
+}
+
+.admin-setting-option strong {
+  font-size: 14px;
+}
+
+.admin-setting-option p {
+  color: #8992a1;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+.admin-setting-option input {
+  width: 19px;
+  height: 19px;
+  accent-color: #b18b48;
+  cursor: pointer;
+}
+
+/* Security */
+
+.security-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #f8f6f0;
+  border-radius: 10px;
+  padding: 18px;
+  color: #a9823e;
+}
+
+.security-info strong {
+  color: #14233c;
+  font-size: 14px;
+}
+
+.security-info p {
+  color: #8992a1;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+/* Save Button */
+
+.admin-settings-save {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 23px;
+  background: #10213d;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+  transition: 0.2s;
+  cursor: pointer;
+}
+
+.admin-settings-save:hover {
+  background: #b18b48;
+  transform: translateY(-2px);
+}
+
+/* Success Message */
+
+.settings-success {
+  background: #e9f8ef;
+  color: #21834b;
+  padding: 14px 18px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  font-weight: 600;
+}
+
+/* Responsive Design */
+
+@media (max-width: 900px) {
+  .admin-settings-main {
+    margin-left: 0;
+    padding: 25px 18px;
+  }
+
+  .settings-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 500px) {
+  .settings-card {
+    padding: 18px;
+  }
+
+  .admin-settings-header h1 {
+    font-size: 25px;
+  }
+
+  .admin-setting-option {
+    gap: 15px;
+  }
+}
