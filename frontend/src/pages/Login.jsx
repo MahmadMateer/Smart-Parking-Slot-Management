@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   ParkingCircle,
   Mail,
@@ -16,21 +17,75 @@ function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [userType, setUserType] = useState('user')
 
+  const [form, setForm] = useState({
+    email: '',
+    password: '',
+    rememberMe: false,
+  })
+
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const handleChange = (e) => {
+    const { name, value, checked, type } = e.target
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value,
+    }))
+
+    setError('')
+    setMessage('')
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    setError('')
+    setMessage('')
+
+    if (!form.email.trim() || !form.password) {
+      setError('Please enter your email and password.')
+      return
+    }
+
+    if (form.password.length < 6) {
+      setError('Password must contain at least 6 characters.')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      // Backend login API will be connected here.
+      setMessage(
+        'Your login form is ready. Backend authentication will be connected once the API is available.'
+      )
+    } catch {
+      setError('Something went wrong. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="login-page">
 
       {/* LEFT SIDE */}
       <div className="login-left">
 
-        <a href="/" className="login-brand">
+        <Link to="/" className="login-brand">
           <div className="login-brand-icon">
             <ParkingCircle size={27} />
           </div>
           Park<span>Ease</span>
-        </a>
+        </Link>
 
         <div className="login-welcome">
-          <span className="login-tag">SMART PARKING SOLUTION</span>
+          <span className="login-tag">
+            SMART PARKING SOLUTION
+          </span>
 
           <h1>
             Welcome to
@@ -70,6 +125,7 @@ function Login() {
           <div className="account-selector">
 
             <button
+              type="button"
               className={userType === 'user' ? 'account-active' : ''}
               onClick={() => setUserType('user')}
             >
@@ -78,6 +134,7 @@ function Login() {
             </button>
 
             <button
+              type="button"
               className={userType === 'admin' ? 'account-active' : ''}
               onClick={() => setUserType('admin')}
             >
@@ -87,28 +144,38 @@ function Login() {
 
           </div>
 
-          <form onSubmit={(e) => e.preventDefault()}>
+          <form onSubmit={handleSubmit}>
 
-            <label>Email Address</label>
+            <label htmlFor="login-email">Email Address</label>
 
             <div className="input-wrapper">
               <Mail size={19} />
 
               <input
+                id="login-email"
                 type="email"
+                name="email"
                 placeholder="Enter your email address"
+                value={form.email}
+                onChange={handleChange}
+                autoComplete="email"
                 required
               />
             </div>
 
-            <label>Password</label>
+            <label htmlFor="login-password">Password</label>
 
             <div className="input-wrapper">
               <Lock size={19} />
 
               <input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
+                name="password"
                 placeholder="Enter your password"
+                value={form.password}
+                onChange={handleChange}
+                autoComplete="current-password"
                 required
               />
 
@@ -116,29 +183,63 @@ function Login() {
                 type="button"
                 className="password-toggle"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword
+                  ? <EyeOff size={18} />
+                  : <Eye size={18} />
+                }
               </button>
             </div>
 
             <div className="form-options">
+
               <label className="remember-option">
-                <input type="checkbox" />
+                <input
+                  type="checkbox"
+                  name="rememberMe"
+                  checked={form.rememberMe}
+                  onChange={handleChange}
+                />
                 Remember me
               </label>
 
-              <a href="#">Forgot password?</a>
+              <button
+                type="button"
+                className="forgot-password"
+                onClick={() => setMessage('Password recovery will be available after backend integration.')}
+              >
+                Forgot password?
+              </button>
+
             </div>
 
-            <button type="submit" className="login-submit">
-              Sign In <ArrowRight size={18} />
+            {error && (
+              <div className="login-feedback login-error" role="alert">
+                {error}
+              </div>
+            )}
+
+            {message && (
+              <div className="login-feedback login-message" role="status">
+                {message}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="login-submit"
+              disabled={loading}
+            >
+              {loading ? 'Please wait...' : 'Sign In'}
+              {!loading && <ArrowRight size={18} />}
             </button>
 
           </form>
 
           <div className="register-link">
             Don't have an account?
-            <a href="/register"> Create Account</a>
+            <Link to="/register"> Create Account</Link>
           </div>
 
           <div className="secure-note">

@@ -1,3 +1,7 @@
+/* =====================================
+   PARKEASE LOGIN PAGE
+===================================== */
+
 .login-page {
   min-height: 100vh;
   display: grid;
@@ -5,7 +9,9 @@
   font-family: 'DM Sans', sans-serif;
 }
 
-/* LEFT PANEL */
+/* =====================================
+   LEFT PANEL
+===================================== */
 
 .login-left {
   background: #10213d;
@@ -27,6 +33,7 @@
   border-radius: 50%;
   right: -220px;
   bottom: -150px;
+  pointer-events: none;
 }
 
 .login-brand {
@@ -34,6 +41,7 @@
   align-items: center;
   gap: 11px;
   color: white;
+  text-decoration: none;
   font-family: 'Outfit', sans-serif;
   font-size: 26px;
   font-weight: 800;
@@ -98,7 +106,9 @@
   font-size: 11px;
 }
 
-/* RIGHT PANEL */
+/* =====================================
+   RIGHT PANEL
+===================================== */
 
 .login-right {
   background: #f8f9fb;
@@ -130,9 +140,12 @@
   margin-top: 10px;
   color: #8491a3;
   font-size: 13px;
+  line-height: 1.6;
 }
 
-/* ACCOUNT SELECTOR */
+/* =====================================
+   ACCOUNT SELECTOR
+===================================== */
 
 .account-selector {
   display: grid;
@@ -151,8 +164,15 @@
   border-radius: 8px;
   background: white;
   color: #718096;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 700;
+  cursor: pointer;
+  transition: 0.25s;
+}
+
+.account-selector button:hover {
+  border-color: #c9a45c;
 }
 
 .account-selector .account-active {
@@ -161,7 +181,9 @@
   color: #98763c;
 }
 
-/* FORM */
+/* =====================================
+   FORM
+===================================== */
 
 .login-form-container form {
   display: flex;
@@ -186,10 +208,12 @@
   border-radius: 8px;
   margin-bottom: 22px;
   color: #a2adbb;
+  transition: 0.25s;
 }
 
 .input-wrapper:focus-within {
   border-color: #c9a45c;
+  box-shadow: 0 0 0 3px #c9a45c18;
 }
 
 .input-wrapper input {
@@ -199,6 +223,7 @@
   outline: none;
   background: transparent;
   color: #10213d;
+  font-family: inherit;
   font-size: 12px;
 }
 
@@ -211,12 +236,24 @@
   border: none;
   color: #8491a3;
   display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 5px;
 }
+
+.password-toggle:hover {
+  color: #b18b48;
+}
+
+/* =====================================
+   FORM OPTIONS
+===================================== */
 
 .form-options {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin: 0 0 25px;
   font-size: 11px;
 }
@@ -226,12 +263,55 @@
   align-items: center;
   gap: 7px;
   color: #718096;
+  cursor: pointer;
 }
 
-.form-options a {
-  color: #a17c3d;
-  font-weight: 700;
+.remember-option input {
+  accent-color: #10213d;
+  cursor: pointer;
 }
+
+.forgot-password {
+  color: #a17c3d;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.forgot-password:hover {
+  color: #10213d;
+}
+
+/* =====================================
+   ERROR AND SUCCESS MESSAGES
+===================================== */
+
+.login-feedback {
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-error {
+  background: #fff0f0;
+  border: 1px solid #f3cccc;
+  color: #c0392b;
+}
+
+.login-message {
+  background: #f0f7ff;
+  border: 1px solid #c9def5;
+  color: #285b8e;
+}
+
+/* =====================================
+   LOGIN BUTTON
+===================================== */
 
 .login-submit {
   height: 52px;
@@ -243,8 +323,10 @@
   border-radius: 8px;
   background: #10213d;
   color: white;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 700;
+  cursor: pointer;
   transition: 0.3s;
 }
 
@@ -252,6 +334,15 @@
   background: #c9a45c;
   color: #10213d;
 }
+
+.login-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   REGISTER LINK
+===================================== */
 
 .register-link {
   text-align: center;
@@ -263,7 +354,16 @@
 .register-link a {
   color: #a17c3d;
   font-weight: 800;
+  text-decoration: none;
 }
+
+.register-link a:hover {
+  color: #10213d;
+}
+
+/* =====================================
+   SECURITY NOTE
+===================================== */
 
 .secure-note {
   display: flex;
@@ -275,9 +375,12 @@
   font-size: 10px;
 }
 
-/* MOBILE */
+/* =====================================
+   MOBILE RESPONSIVE
+===================================== */
 
 @media (max-width: 750px) {
+
   .login-page {
     grid-template-columns: 1fr;
   }
@@ -302,4 +405,33 @@
   .login-right {
     padding: 55px 25px;
   }
+
+}
+
+@media (max-width: 420px) {
+
+  .login-left {
+    min-height: 250px;
+  }
+
+  .login-welcome h1 {
+    font-size: 32px;
+  }
+
+  .form-heading h2 {
+    font-size: 26px;
+  }
+
+  .account-selector {
+    gap: 7px;
+  }
+
+  .account-selector button {
+    font-size: 11px;
+  }
+
+  .form-options {
+    font-size: 10px;
+  }
+
 }
